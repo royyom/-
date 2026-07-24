@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>COLORCIPHER · 색채 암호 콘솔</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: radial-gradient(circle at 50% 0%, #0e1420 0%, #05070c 70%);
+    color: #e8ecf4;
+    font-family: 'Space Grotesk', sans-serif;
+    padding: 28px 16px 60px;
+    position: relative;
+    overflow-x: hidden;
+  }
+  .scanline {
+    position: fixed; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,0.02) 0px, rgba(255,255,255,0.02) 1px, transparent 1px, transparent 3px);
+  }
+  .wrap { max-width: 620px; margin: 0 auto; position: relative; z-index: 1; }
+  .eyeline { font-family:'JetBrains Mono',monospace; font-size:12px; color:#2fd15a; letter-spacing:1px; margin-bottom:10px; }
+  h1 { font-weight:700; font-size:44px; margin:0 0 8px; letter-spacing:-1px; line-height:1; }
+  .accent { background: linear-gradient(90deg,#ff3b3b,#2fd15a,#3b7bff); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+  .subtitle { font-size:14px; line-height:1.6; color:#9aa4b6; margin:0 0 22px; }
+  .legend { display:flex; flex-wrap:wrap; gap:14px; padding:12px 14px; border:1px solid #1c2534; border-radius:10px; background:#0a0f19; margin-bottom:22px; }
+  .legend-item { display:flex; align-items:center; gap:7px; }
+  .swatch { width:16px; height:16px; border-radius:4px; display:inline-block; }
+  .legend-text { font-family:'JetBrains Mono',monospace; font-size:12.5px; color:#c3cbd9; }
+  .toggle { display:flex; gap:8px; margin-bottom:20px; }
+  .toggle button { flex:1; padding:11px 0; background:#0a0f19; border:1px solid #1c2534; border-radius:8px; color:#8994a6; font-family:'Space Grotesk',sans-serif; font-size:15px; font-weight:500; cursor:pointer; }
+  .toggle button.active { background:#131c2b; border-color:#2fd15a; color:#fff; }
+  label.lbl { display:block; font-family:'JetBrains Mono',monospace; font-size:11.5px; text-transform:uppercase; letter-spacing:1px; color:#5f6b80; margin:18px 0 8px; }
+  input[type=text] { width:100%; padding:13px 14px; background:#0a0f19; border:1px solid #1c2534; border-radius:8px; color:#fff; font-family:'JetBrains Mono',monospace; font-size:17px; letter-spacing:2px; outline:none; }
+  input[type=text]:focus { border-color:#2fd15a; }
+  input::placeholder { color:#555; }
+  .key-builder { display:flex; flex-wrap:wrap; gap:8px; }
+  .color-btn { width:46px; height:44px; border:none; border-radius:8px; color:#fff; font-family:'JetBrains Mono',monospace; font-weight:700; font-size:16px; cursor:pointer; text-shadow:0 1px 2px rgba(0,0,0,0.4); }
+  .util-btn { padding:0 14px; height:44px; background:#0a0f19; border:1px solid #1c2534; border-radius:8px; color:#8994a6; font-family:'JetBrains Mono',monospace; font-size:13px; cursor:pointer; }
+  .key-strip { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; min-height:34px; align-items:center; }
+  .key-empty { font-family:'JetBrains Mono',monospace; font-size:12.5px; color:#5f6b80; }
+  .key-chip { width:30px; height:30px; border-radius:6px; display:flex; align-items:center; justify-content:center; font-family:'JetBrains Mono',monospace; font-weight:700; font-size:13px; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,0.4); }
+  .key-meta { font-family:'JetBrains Mono',monospace; font-size:12px; color:#8994a6; margin-top:10px; }
+  .output { padding:16px 14px; background:#0a0f19; border:1px dashed #2f3d52; border-radius:8px; font-family:'JetBrains Mono',monospace; font-size:20px; letter-spacing:3px; color:#2fd15a; word-break:break-all; min-height:56px; }
+  .transmit { display:flex; flex-wrap:wrap; gap:5px; }
+  .tx-block { width:34px; height:34px; border-radius:6px; display:flex; align-items:center; justify-content:center; font-family:'JetBrains Mono',monospace; font-weight:700; font-size:14px; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,0.45); }
+  .table-scroll { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-family:'JetBrains Mono',monospace; font-size:13.5px; }
+  th { text-align:left; padding:8px 10px; border-bottom:1px solid #1c2534; color:#5f6b80; font-weight:700; font-size:11px; text-transform:uppercase; letter-spacing:1px; }
+  td { padding:8px 10px; border-bottom:1px solid #131a26; color:#c3cbd9; }
+  .dot { width:11px; height:11px; border-radius:3px; display:inline-block; margin-right:7px; vertical-align:-1px; }
+  .res { color:#2fd15a; font-weight:700; }
+  .footer { margin-top:26px; padding:14px 16px; background:#0a0f19; border:1px solid #1c2534; border-radius:10px; font-family:'JetBrains Mono',monospace; font-size:12.5px; line-height:1.6; color:#8994a6; }
+  .hidden { display:none; }
+  @media (max-width:480px) { h1 { font-size:34px; } }
+</style>
+</head>
+<body>
+<div class="scanline"></div>
+<div class="wrap">
+  <div class="eyeline">&gt; 부산과학고 통합관제 · 04 방송실 · 색채 암호 콘솔</div>
+  <h1>COLOR<span class="accent">CIPHER</span></h1>
+  <p class="subtitle">색이 곧 열쇠다. 빨강·초록·파랑을 순서대로 늘어놓으면 그것이 대칭키가 되어 알파벳을 밀어낸다. AI는 색을 읽지 못한다.</p>
+
+  <div class="legend">
+    <div class="legend-item"><span class="swatch" style="background:#ff3b3b"></span><span class="legend-text">빨강 R <b style="color:#ff3b3b">+1</b>칸</span></div>
+    <div class="legend-item"><span class="swatch" style="background:#2fd15a"></span><span class="legend-text">초록 G <b style="color:#2fd15a">+2</b>칸</span></div>
+    <div class="legend-item"><span class="swatch" style="background:#3b7bff"></span><span class="legend-text">파랑 B <b style="color:#3b7bff">+3</b>칸</span></div>
+  </div>
+
+  <div class="toggle">
+    <button id="btnEnc" class="active" onclick="setMode('encrypt')">🔒 암호화</button>
+    <button id="btnDec" onclick="setMode('decrypt')">🔓 복호화</button>
+  </div>
+
+  <label class="lbl" id="inputLabel">평문 입력 (A–Z)</label>
+  <input type="text" id="message" value="MEETMEATLIBRARY" placeholder="메시지를 입력하세요" oninput="render()">
+
+  <label class="lbl">열쇠 조립 · 색을 순서대로 추가</label>
+  <div class="key-builder">
+    <button class="color-btn" style="background:#ff3b3b" onclick="addColor('R')">R</button>
+    <button class="color-btn" style="background:#2fd15a" onclick="addColor('G')">G</button>
+    <button class="color-btn" style="background:#3b7bff" onclick="addColor('B')">B</button>
+    <button class="util-btn" onclick="removeLast()">← 삭제</button>
+    <button class="util-btn" onclick="clearKey()">비우기</button>
+  </div>
+
+  <div class="key-strip" id="keyStrip"></div>
+  <div class="key-meta" id="keyMeta"></div>
+
+  <label class="lbl" id="outputLabel">암호문 출력</label>
+  <div class="output" id="output">—</div>
+
+  <div id="txSection">
+    <label class="lbl">색 전송 신호 (사람 시점) · 이 색들이 방송으로 나간다</label>
+    <div class="transmit" id="txHuman"></div>
+    <label class="lbl">AI 센서 시점 · 색을 못 봄 (명도만 인식)</label>
+    <div class="transmit" id="txAI"></div>
+  </div>
+
+  <div id="tableSection">
+    <label class="lbl">계산 과정</label>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>글자</th><th>색(키)</th><th>이동</th><th>결과</th></tr></thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="footer">대칭키 원리 · 잠글 때 쓴 색 순서 그대로 다시 밀면(반대 방향) 풀린다. 같은 열쇠로 잠그고 여는 것 — 이것이 대칭키다.</div>
+</div>
+
+<script>
+const SHIFTS = { R:1, G:2, B:3 };
+const HEX = { R:'#ff3b3b', G:'#2fd15a', B:'#3b7bff' };
+let key = ['R','G','B'];
+let mode = 'encrypt';
+
+function setMode(m){
+  mode = m;
+  document.getElementById('btnEnc').classList.toggle('active', m==='encrypt');
+  document.getElementById('btnDec').classList.toggle('active', m==='decrypt');
+  document.getElementById('inputLabel').textContent = m==='encrypt' ? '평문 입력 (A–Z)' : '암호문 입력 (A–Z)';
+  document.getElementById('outputLabel').textContent = m==='encrypt' ? '암호문 출력' : '복호문 출력';
+  render();
+}
+function addColor(c){ if(key.length < 12) key.push(c); render(); }
+function removeLast(){ key.pop(); render(); }
+function clearKey(){ key = []; render(); }
+
+function process(text){
+  const steps = []; let out = ''; let ki = 0;
+  if(key.length === 0) return { out:'', steps:[] };
+  for(const ch of text){
+    if(!/[a-zA-Z]/.test(ch)){ out += ch; continue; }
+    const color = key[ki % key.length];
+    let shift = SHIFTS[color];
+    if(mode === 'decrypt') shift = -shift;
+    const upper = ch.toUpperCase();
+    const base = upper.charCodeAt(0) - 65;
+    const idx = ((base + shift) % 26 + 26) % 26;
+    const resUpper = String.fromCharCode(idx + 65);
+    out += (ch === upper) ? resUpper : resUpper.toLowerCase();
+    steps.push({ from: upper, color: color, shift: SHIFTS[color], result: resUpper });
+    ki++;
+  }
+  return { out: out, steps: steps };
+}
+
+function render(){
+  const msg = document.getElementById('message').value;
+  const r = process(msg);
+
+  // key strip
+  const strip = document.getElementById('keyStrip');
+  strip.innerHTML = key.length === 0
+    ? '<span class="key-empty">열쇠가 비어 있습니다. 색을 추가하세요.</span>'
+    : key.map(c => '<span class="key-chip" style="background:'+HEX[c]+'">'+c+'</span>').join('');
+
+  document.getElementById('keyMeta').innerHTML = key.length === 0 ? ''
+    : '키 길이 '+key.length+'색 · 가능한 색 패턴 3<sup>'+key.length+'</sup> = <b style="color:#2fd15a">'+Math.pow(3,key.length).toLocaleString()+'</b>가지';
+
+  document.getElementById('output').textContent = r.out || '—';
+
+  // transmission blocks (encrypt only)
+  const txSec = document.getElementById('txSection');
+  if(mode === 'encrypt' && r.steps.length > 0){
+    txSec.classList.remove('hidden');
+    document.getElementById('txHuman').innerHTML = r.steps.map(s =>
+      '<span class="tx-block" style="background:'+HEX[s.color]+'">'+s.result+'</span>').join('');
+    document.getElementById('txAI').innerHTML = r.steps.map(() =>
+      '<span class="tx-block" style="background:#6b6b6b">?</span>').join('');
+  } else {
+    txSec.classList.add('hidden');
+  }
+
+  // table
+  const tblSec = document.getElementById('tableSection');
+  if(r.steps.length > 0){
+    tblSec.classList.remove('hidden');
+    document.getElementById('tableBody').innerHTML = r.steps.map(s =>
+      '<tr><td>'+s.from+'</td><td><span class="dot" style="background:'+HEX[s.color]+'"></span>'+s.color+'</td><td>'+
+      (mode==='decrypt'?'−':'+')+s.shift+'</td><td class="res">'+s.result+'</td></tr>').join('');
+  } else {
+    tblSec.classList.add('hidden');
+  }
+}
+render();
+</script>
+</body>
+</html>
